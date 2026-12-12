@@ -2,6 +2,8 @@
 using DevExpenseTracker.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+
 
 namespace DevExpenseTracker.Controllers;
 
@@ -122,5 +124,45 @@ public class SubscriptionsController : Controller
 
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportCsv(string? category)
+    {
+        var query = _context.Subscriptions.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(category) && category != "All")
+        {
+            query = query.Where(s => s.Category == category);
+        }
+
+        var items = await query
+            .OrderBy(s => s.NextBillingDate)
+            .ToListAsync();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Id,ServiceName,Category,MonthlyCost,NextBillingDate,IsActive");
+
+        foreach (var item in items)
+        {
+            sb.AppendLine(string.Join(",",
+                item.Id,
+                EscapeCsv(item.ServiceName),
+                EscapeCsv(item.Category),
+                item.MonthlyCost.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                item.NextBillingDate.ToString("yyyy-MM-dd"),
+                item.IsActive ? "true" : "false"));
+        }
+
+
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return File(bytes, "text/csv", "subscriptions.csv");
+    }
+
+    private static string EscapeCsv(string value)
+    {
+        var safe = value.Replace("\"", "\"\"");
+        return $"\"{safe}\"";
+    }
+
 }
 

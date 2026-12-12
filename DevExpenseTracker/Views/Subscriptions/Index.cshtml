@@ -50,6 +50,13 @@ else
     </div>
 </form>
 
+<div class="col-auto ms-auto">
+    <a asp-action="ExportCsv" asp-route-category="@selectedCategory" class="btn btn-outline-primary">
+        Export CSV
+    </a>
+</div>
+
+
 <form asp-action="Index" method="get" class="row g-2 align-items-center mb-3">
     <div class="col-auto">
         <label for="category" class="col-form-label">Filter by Category:</label>
