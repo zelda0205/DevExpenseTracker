@@ -1,0 +1,106 @@
+﻿@model IEnumerable<DevExpenseTracker.Models.Subscription>
+@{
+    ViewData["Title"] = "Subscriptions";
+    var total = (decimal)(ViewBag.MonthlyTotal ?? 0m);
+    var budgetLimit = (decimal)(ViewBag.BudgetLimit ?? 150m);
+    var thresholdPercent = (decimal)(ViewBag.ThresholdPercent ?? 80m);
+    var isNearOrOver = (bool)(ViewBag.IsNearOrOverBudget ?? false);
+    var isOver = (bool)(ViewBag.IsOverBudget ?? false);
+    var categories = ViewBag.Categories as List<string> ?? new List<string>();
+    var selectedCategory = ViewBag.SelectedCategory as string ?? "All";
+}
+
+<h2>Developer Subscriptions</h2>
+
+@if (isOver)
+{
+    <div class="alert alert-danger" role="alert">
+        <strong>Budget Exceeded:</strong> Active monthly spend ($@total.ToString("0.00")) is over your $@budgetLimit.ToString("0.00") monthly limit.
+    </div>
+}
+else if (isNearOrOver)
+{
+    <div class="alert alert-warning" role="alert">
+        <strong>Budget Warning:</strong> Active monthly spend ($@total.ToString("0.00")) has reached at least @thresholdPercent.ToString("0")% of your $@budgetLimit.ToString("0.00") monthly limit.
+    </div>
+}
+else
+{
+    <div class="alert alert-success" role="alert">
+        <strong>Within Budget:</strong> Active monthly spend is $@total.ToString("0.00") of $@budgetLimit.ToString("0.00").
+    </div>
+}
+
+<form asp-action="Create" method="post" class="row g-2 mb-4">
+    @Html.AntiForgeryToken()
+    <div class="col-md-3">
+        <input name="ServiceName" class="form-control" placeholder="Service" required />
+    </div>
+    <div class="col-md-3">
+        <input name="Category" class="form-control" value="Hosting" required />
+    </div>
+    <div class="col-md-2">
+        <input name="MonthlyCost" type="number" step="0.01" min="0" class="form-control" placeholder="Cost" required />
+    </div>
+    <div class="col-md-2">
+        <input name="NextBillingDate" type="date" class="form-control" value="@DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)).ToString("yyyy-MM-dd")" required />
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Add</button>
+    </div>
+</form>
+
+<form asp-action="Index" method="get" class="row g-2 align-items-center mb-3">
+    <div class="col-auto">
+        <label for="category" class="col-form-label">Filter by Category:</label>
+    </div>
+    <div class="col-auto">
+        <select id="category" name="category" class="form-select" >
+            <option value="All" selected="@(selectedCategory == "All")">All</option>
+            @foreach (var cat in categories)
+            {
+                <option value="@cat" selected="@(selectedCategory == cat)">@cat</option>
+            }
+        </select>
+    </div>
+</form>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Service</th>
+            <th>Category</th>
+            <th>Monthly Cost</th>
+            <th>Next Billing</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.ServiceName</td>
+                <td>@item.Category</td>
+                <td>$@item.MonthlyCost.ToString("0.00")</td>
+                <td>@item.NextBillingDate.ToString("yyyy-MM-dd")</td>
+                <td>@(item.IsActive ? "Active" : "Paused")</td>
+                <td class="text-end">
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this subscription?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@section Scripts {
+    <script>
+        document.getElementById("category")?.addEventListener("change", function () {
+            (this as HTMLSelectElement).form?.submit();
+        });
+    </script>
+}
